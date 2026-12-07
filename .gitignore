@@ -1,0 +1,29 @@
+# Rust host build artifacts
+/host/target/
+**/Cargo.lock
+
+# Flutter / Dart build artifacts
+/mobile/.dart_tool/
+/mobile/.flutter-plugins
+/mobile/.flutter-plugins-dependencies
+/mobile/.packages
+/mobile/build/
+/mobile/.idea/
+/mobile/*.iml
+
+# Android generated Gradle & local config
+/mobile/android/.gradle/
+/mobile/android/local.properties
+/mobile/android/**/build/
+
+# iOS generated Pods & Xcode user state
+/mobile/ios/Pods/
+/mobile/ios/.symlinks/
+/mobile/ios/Flutter/Flutter.framework
+/mobile/ios/Flutter/Flutter.podspec
+/mobile/ios/Runner.xcworkspace/xcuserdata/
+/mobile/ios/Runner.xcodeproj/xcuserdata/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db

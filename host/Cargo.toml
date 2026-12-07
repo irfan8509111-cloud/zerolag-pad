@@ -1,0 +1,25 @@
+[package]
+name = "zerolag-host"
+version = "0.1.0"
+edition = "2021"
+description = "Low-latency Bluetooth LE mobile-to-PC virtual Xbox 360 controller bridge"
+
+[dependencies]
+anyhow = "1.0"
+btleplug = "0.11"
+clap = { version = "4.5", features = ["derive"] }
+eframe = "0.31"
+egui = "0.31"
+futures = "0.3"
+thiserror = "2.0"
+tokio = { version = "1.39", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = "1.10"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+vigem-rust = "0.2"
+windows = { version = "0.58", features = ["Devices_Bluetooth", "Foundation", "Foundation_Collections"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
