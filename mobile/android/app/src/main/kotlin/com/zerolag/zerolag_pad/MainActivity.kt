@@ -1,4 +1,4 @@
-package com.zerolag.pad
+package com.zerolag.zerolag_pad
 
 import android.Manifest
 import android.content.pm.PackageManager

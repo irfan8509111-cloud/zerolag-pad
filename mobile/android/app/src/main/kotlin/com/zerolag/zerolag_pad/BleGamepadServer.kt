@@ -1,4 +1,4 @@
-package com.zerolag.pad
+package com.zerolag.zerolag_pad
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -210,7 +210,7 @@ class BleGamepadServer(
             }
             emitStatus(
                 if (connected) "connected" else "advertising",
-                "Broadcasting as $DEVICE_NAME",
+                "Broadcasting BLE gamepad",
                 advertising = true,
                 connected = connected
             )

@@ -52,17 +52,28 @@ cargo run --release -- --cli --auto
 
 The `mobile/` folder contains all Flutter Dart code (`lib/`), tests (`test/`), and the native BLE Peripheral implementations for **Android** (`android/`) and **iOS** (`ios/`).
 
+### Easiest Way: Download APK + Linux/Windows Binaries from GitHub Actions
+
+Push this repository to GitHub on branch `main` (or tag `v0.1.0`):
+- Every push to `main` triggers [build.yml](.github/workflows/build.yml), which builds and uploads downloadable artifacts in your repo's **Actions** tab:
+  - `zerolag-pad-android-apk` (`app-release.apk` for Android)
+  - `zerolag-host-linux-x86_64` (`zerolag-host` binary + `linux_tune_ble.sh`)
+  - `zerolag-host-windows-x86_64` (`zerolag-host.exe` for Windows)
+- Pushing a version tag (e.g. `git tag v0.1.0 && git push origin v0.1.0`) also publishes them under **Releases**.
+
+### Local Mobile Build
+
 If Flutter platform build tooling files (Gradle wrapper / Xcode project boilerplate) aren't generated yet on your dev machine:
 ```bash
 cd mobile
 flutter create --org com.zerolag --project-name zerolag_pad .
 flutter pub get
 flutter test
-flutter run --release
+flutter build apk --release
 ```
 *(Note: `flutter create .` preserves existing `lib/`, `test/`, `AndroidManifest.xml`, `MainActivity.kt`, `BleGamepadServer.kt`, `Info.plist`, `AppDelegate.swift`, and `BleGamepadPeripheral.swift`, while generating the Gradle/Xcode runner scaffolding for your exact local Flutter SDK version.)*
 
-On **Android**, you'll also need `minSdkVersion 23` (Android 6.0+) and `compileSdkVersion 34` (Android 14) in `android/app/build.gradle` so `BLUETOOTH_ADVERTISE` / `BLUETOOTH_CONNECT` runtime permissions and API 33+ `notifyCharacteristicChanged` compile cleanly. On **iOS**, target iOS 13.0+ and run on a physical iPhone/iPad (the iOS Simulator does not emulate Bluetooth LE hardware).
+On **Android**, ensure `minSdk = 23` (Android 6.0+) and `compileSdk = 35` (Android 14/15) in `android/app/build.gradle` (or `build.gradle.kts`) so `BLUETOOTH_ADVERTISE` / `BLUETOOTH_CONNECT` runtime permissions and API 33+ `notifyCharacteristicChanged` compile cleanly. On **iOS**, target iOS 13.0+ and run on a physical iPhone/iPad (the iOS Simulator does not emulate Bluetooth LE hardware).
 
 ---
 
