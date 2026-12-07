@@ -71,7 +71,27 @@ jobs:
       - name: Test and build Linux host binary
         working-directory: host
         run: |
-          cargo test
+          set +e
+          cargo test --message-format=json >cargo_out.json 2>cargo_err.txt
+          rc=$?
+          python3 - <<'PY'
+          import json
+          for line in open("cargo_out.json", encoding="utf-8", errors="replace"):
+              if not line.startswith("{"): continue
+              d = json.loads(line)
+              if d.get("reason") == "compiler-message":
+                  msg = d["message"]
+                  if msg.get("level") == "error":
+                      spans = msg.get("spans") or []
+                      loc = f"file=host/{spans[0]['file_name']},line={spans[0]['line_start']}" if spans else "file=host/Cargo.toml,line=1"
+                      text = (msg.get("rendered") or msg.get("message") or "").replace("\n", " | ")[:900]
+                      print(f"::error {loc}::{text}")
+          PY
+          if [ $rc -ne 0 ]; then
+            tail -n 40 cargo_err.txt | sed 's/^/::error ::/'
+            cat cargo_err.txt
+            exit $rc
+          fi
           cargo build --release
       - name: Package Linux bundle
         run: |
@@ -97,8 +117,29 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test and build Windows host executable
         working-directory: host
+        shell: bash
         run: |
-          cargo test
+          set +e
+          cargo test --message-format=json >cargo_out.json 2>cargo_err.txt
+          rc=$?
+          python - <<'PY'
+          import json
+          for line in open("cargo_out.json", encoding="utf-8", errors="replace"):
+              if not line.startswith("{"): continue
+              d = json.loads(line)
+              if d.get("reason") == "compiler-message":
+                  msg = d["message"]
+                  if msg.get("level") == "error":
+                      spans = msg.get("spans") or []
+                      loc = f"file=host/{spans[0]['file_name']},line={spans[0]['line_start']}" if spans else "file=host/Cargo.toml,line=1"
+                      text = (msg.get("rendered") or msg.get("message") or "").replace("\n", " | ")[:900]
+                      print(f"::error {loc}::{text}")
+          PY
+          if [ $rc -ne 0 ]; then
+            tail -n 40 cargo_err.txt | sed 's/^/::error ::/'
+            cat cargo_err.txt
+            exit $rc
+          fi
           cargo build --release
       - name: Upload Windows host artifact
         uses: actions/upload-artifact@v4
