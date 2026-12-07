@@ -92,8 +92,10 @@ class BleGamepadServer(
         )
         service.addCharacteristic(controlChar)
 
-        server.addService(service)
-        startBleAdvertising(btAdapter)
+        val queued = server.addService(service)
+        if (!queued) {
+            emitStatus("error", "Failed to register GATT service", advertising = false, connected = false)
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -225,6 +227,17 @@ class BleGamepadServer(
     }
 
     private val gattCallback = object : BluetoothGattServerCallback() {
+        override fun onServiceAdded(status: Int, service: BluetoothGattService) {
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                emitStatus("error", "GATT addService failed (status $status)", advertising = false, connected = false)
+                return
+            }
+            val btAdapter = adapter
+            if (btAdapter != null && service.uuid == SERVICE_UUID) {
+                startBleAdvertising(btAdapter)
+            }
+        }
+
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 var wasSubscribed = false

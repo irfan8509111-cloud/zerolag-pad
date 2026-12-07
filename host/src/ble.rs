@@ -156,6 +156,7 @@ pub async fn run_ble_worker(
                 .await;
                 let _ = gamepad.reset_neutral();
 
+                let mut should_reconnect = auto_reconnect && !user_disconnected;
                 match res {
                     Ok(StreamOutcome::Shutdown) => {
                         let _ = adapter.stop_scan().await;
@@ -169,9 +170,14 @@ pub async fn run_ble_worker(
                         });
                     }
                     Err(err) => {
-                        warn!("connection closed: {err:#}");
+                        let msg = format!("{err:#}");
+                        // Don't loop auto-reconnect if initial characteristic discovery failed on a non-ZeroLagPad device.
+                        if msg.contains("not found on") {
+                            should_reconnect = false;
+                        }
+                        warn!("connection closed: {msg}");
                         update_snapshot(&shared, &repaint_cb, |s| {
-                            s.state = ConnectionState::Disconnected(format!("{err:#}"));
+                            s.state = ConnectionState::Disconnected(msg);
                             s.active_id = None;
                             s.latest_frame = GamepadFrame::neutral();
                         });
@@ -179,7 +185,7 @@ pub async fn run_ble_worker(
                 }
 
                 let _ = adapter.start_scan(ScanFilter::default()).await;
-                if user_disconnected || !auto_reconnect {
+                if !should_reconnect {
                     pending_target = None;
                 } else {
                     // Brief backoff before auto-reconnecting, honoring Shutdown/Disconnect immediately.
@@ -376,34 +382,10 @@ async fn stream_peripheral(
         s.telemetry = LinkTelemetry::default();
     });
 
-    if !peripheral.is_connected().await.unwrap_or(false) {
-        peripheral
-            .connect()
-            .await
-            .with_context(|| format!("failed to connect to {}", info.name))?;
-    }
+    connect_le_bearer(peripheral, info).await?;
 
     let tuning_note = request_low_latency_link(&info.address).await;
-    peripheral
-        .discover_services()
-        .await
-        .context("GATT service discovery failed")?;
-
-    let chars = peripheral.characteristics();
-    let input_char = chars
-        .iter()
-        .find(|c| {
-            c.uuid == INPUT_CHAR_UUID
-                && (c.properties.contains(CharPropFlags::NOTIFY)
-                    || c.properties.contains(CharPropFlags::INDICATE))
-        })
-        .ok_or_else(|| {
-            anyhow!(
-                "ZeroLagPad input characteristic {INPUT_CHAR_UUID} not found on {}",
-                info.name
-            )
-        })?
-        .clone();
+    let input_char = discover_input_characteristic(peripheral, &info.name).await?;
 
     // Acquire notification stream BEFORE subscribing so no initial packets are dropped.
     let mut notif_stream = peripheral
@@ -475,13 +457,13 @@ async fn stream_peripheral(
                     Some(HostCommand::Disconnect) => {
                         *user_disconnected = true;
                         let _ = peripheral.unsubscribe(&input_char).await;
-                        let _ = peripheral.disconnect().await;
+                        disconnect_le_bearer(peripheral, &info.address).await;
                         break;
                     }
                     Some(HostCommand::Shutdown) | None => {
                         *user_disconnected = true;
                         let _ = peripheral.unsubscribe(&input_char).await;
-                        let _ = peripheral.disconnect().await;
+                        disconnect_le_bearer(peripheral, &info.address).await;
                         return Ok(StreamOutcome::Shutdown);
                     }
                     Some(HostCommand::SetAutoReconnect(val)) => {
@@ -501,10 +483,166 @@ async fn stream_peripheral(
     }
 
     let _ = gamepad.reset_neutral();
+    disconnect_le_bearer(peripheral, &info.address).await;
+    Ok(StreamOutcome::Ended)
+}
+
+async fn connect_le_bearer(peripheral: &Peripheral, info: &DiscoveredDevice) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        // Dual-mode phones (e.g. Samsung connected over Classic audio) report Device1.Connected == true
+        // even when BLE Bearer.LE1 is disconnected. Explicitly connect the LE bearer via BlueZ D-Bus.
+        let addr = info.address.clone();
+        let le_ok = tokio::task::spawn_blocking(move || linux_dbus_connect_le(&addr))
+            .await
+            .unwrap_or(false);
+        if le_ok {
+            return Ok(());
+        }
+    }
+
+    if !peripheral.is_connected().await.unwrap_or(false) {
+        peripheral
+            .connect()
+            .await
+            .with_context(|| format!("failed to connect to {}", info.name))?;
+    }
+    Ok(())
+}
+
+async fn disconnect_le_bearer(peripheral: &Peripheral, address: &str) {
+    #[cfg(target_os = "linux")]
+    {
+        let addr = address.to_string();
+        let le_disconnected =
+            tokio::task::spawn_blocking(move || linux_dbus_disconnect_le(&addr))
+                .await
+                .unwrap_or(false);
+        if le_disconnected {
+            return;
+        }
+    }
+    let _ = address;
     if peripheral.is_connected().await.unwrap_or(false) {
         let _ = peripheral.disconnect().await;
     }
-    Ok(StreamOutcome::Ended)
+}
+
+async fn discover_input_characteristic(
+    peripheral: &Peripheral,
+    device_name: &str,
+) -> Result<btleplug::api::Characteristic> {
+    for attempt in 0..10 {
+        if let Err(err) = peripheral.discover_services().await {
+            if attempt == 9 {
+                return Err(err).context("GATT service discovery failed");
+            }
+        } else if let Some(ch) = peripheral.characteristics().into_iter().find(|c| {
+            c.uuid == INPUT_CHAR_UUID
+                && (c.properties.contains(CharPropFlags::NOTIFY)
+                    || c.properties.contains(CharPropFlags::INDICATE))
+        }) {
+            return Ok(ch);
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+
+    Err(anyhow!(
+        "ZeroLagPad input characteristic {INPUT_CHAR_UUID} not found on {device_name}"
+    ))
+}
+
+#[cfg(target_os = "linux")]
+fn linux_bluez_device_paths(addr: &str) -> Vec<String> {
+    let dev_suffix = format!("dev_{}", addr.trim().replace(':', "_").to_uppercase());
+    let mut paths = Vec::new();
+    if let Ok(entries) = std::fs::read_dir("/sys/class/bluetooth") {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with("hci") && !name.contains(':') {
+                paths.push(format!("/org/bluez/{name}/{dev_suffix}"));
+            }
+        }
+    }
+    if paths.is_empty() {
+        paths.push(format!("/org/bluez/hci0/{dev_suffix}"));
+    }
+    paths
+}
+
+#[cfg(target_os = "linux")]
+fn linux_dbus_connect_le(addr: &str) -> bool {
+    for obj_path in linux_bluez_device_paths(addr) {
+        if let Ok(out) = std::process::Command::new("gdbus")
+            .args([
+                "call",
+                "--system",
+                "--dest",
+                "org.bluez",
+                "--object-path",
+                &obj_path,
+                "--method",
+                "org.bluez.Bearer.LE1.Connect",
+            ])
+            .output()
+        {
+            let err_txt = String::from_utf8_lossy(&out.stderr);
+            if out.status.success() || err_txt.contains("AlreadyConnected") {
+                info!("BLE bearer ready via org.bluez.Bearer.LE1 on {obj_path}");
+                return true;
+            }
+        }
+
+        for profile_uuid in [
+            "7a500001-b5a3-4f9e-9c12-6e8a4c2d0001",
+            "00001801-0000-1000-8000-00805f9b34fb",
+        ] {
+            if let Ok(out) = std::process::Command::new("gdbus")
+                .args([
+                    "call",
+                    "--system",
+                    "--dest",
+                    "org.bluez",
+                    "--object-path",
+                    &obj_path,
+                    "--method",
+                    "org.bluez.Device1.ConnectProfile",
+                    profile_uuid,
+                ])
+                .output()
+            {
+                if out.status.success() {
+                    info!("Connected BLE profile {profile_uuid} via Device1.ConnectProfile on {obj_path}");
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+#[cfg(target_os = "linux")]
+fn linux_dbus_disconnect_le(addr: &str) -> bool {
+    for obj_path in linux_bluez_device_paths(addr) {
+        if let Ok(out) = std::process::Command::new("gdbus")
+            .args([
+                "call",
+                "--system",
+                "--dest",
+                "org.bluez",
+                "--object-path",
+                &obj_path,
+                "--method",
+                "org.bluez.Bearer.LE1.Disconnect",
+            ])
+            .output()
+        {
+            if out.status.success() {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 async fn request_low_latency_link(address: &str) -> String {
