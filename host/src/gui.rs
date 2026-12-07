@@ -85,7 +85,7 @@ impl eframe::App for ZeroLagGui {
                             (format!("ERROR: {err}"), Color32::from_rgb(190, 50, 50))
                         }
                     };
-                    egui::Frame::new()
+                    egui::Frame::default()
                         .fill(badge_color)
                         .corner_radius(CornerRadius::same(6))
                         .inner_margin(egui::Margin::symmetric(10, 4))
@@ -242,7 +242,7 @@ impl eframe::App for ZeroLagGui {
 }
 
 fn metric_pill(ui: &mut egui::Ui, label: &str, value: &str, accent: Color32) {
-    egui::Frame::new()
+    egui::Frame::default()
         .fill(Color32::from_rgb(28, 32, 40))
         .stroke(Stroke::new(1.0, Color32::from_rgb(52, 58, 72)))
         .corner_radius(CornerRadius::same(8))

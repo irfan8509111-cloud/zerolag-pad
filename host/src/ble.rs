@@ -4,8 +4,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context, Result};
 use btleplug::api::{
-    BDAddr, Central, CentralEvent, CharPropFlags, Manager as _, Peripheral as _, PeripheralId,
-    ScanFilter,
+    Central, CentralEvent, CharPropFlags, Manager as _, Peripheral as _, PeripheralId, ScanFilter,
 };
 use btleplug::platform::{Adapter, Manager, Peripheral};
 use futures::stream::StreamExt;
@@ -320,7 +319,7 @@ async fn inspect_peripheral_obj(p: &Peripheral) -> Option<(Peripheral, Discovere
     let info = DiscoveredDevice {
         id: p.id(),
         name,
-        address: p.address().to_string(),
+        address: props.address.to_string(),
         rssi: props.rssi,
         matches_service,
         last_seen: Instant::now(),
@@ -384,7 +383,7 @@ async fn stream_peripheral(
             .with_context(|| format!("failed to connect to {}", info.name))?;
     }
 
-    let tuning_note = request_low_latency_link(peripheral.address()).await;
+    let tuning_note = request_low_latency_link(&info.address).await;
     peripheral
         .discover_services()
         .await
@@ -508,7 +507,7 @@ async fn stream_peripheral(
     Ok(StreamOutcome::Ended)
 }
 
-async fn request_low_latency_link(address: BDAddr) -> String {
+async fn request_low_latency_link(address: &str) -> String {
     #[cfg(target_os = "windows")]
     {
         let addr_str = address.to_string();
@@ -533,18 +532,37 @@ async fn request_low_latency_link(address: BDAddr) -> String {
 
 #[cfg(target_os = "windows")]
 fn tune_windows_ble(addr_str: &str) -> Result<String> {
+    use windows::core::Interface;
     use windows::Devices::Bluetooth::{
         BluetoothLEDevice, BluetoothLEPreferredConnectionParameters,
     };
+    use windows::Foundation::{AsyncStatus, IAsyncInfo};
 
     let hex = addr_str.replace(':', "");
     let addr_u64 = u64::from_str_radix(&hex, 16)
         .with_context(|| format!("invalid BDAddr string '{addr_str}'"))?;
 
-    let device = BluetoothLEDevice::FromBluetoothAddressAsync(addr_u64)
-        .context("FromBluetoothAddressAsync failed")?
-        .get()
-        .context("FromBluetoothAddressAsync.get() failed")?;
+    let op = BluetoothLEDevice::FromBluetoothAddressAsync(addr_u64)
+        .context("FromBluetoothAddressAsync failed")?;
+    let info: IAsyncInfo = op.cast().context("IAsyncInfo cast failed")?;
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        match info.Status()? {
+            AsyncStatus::Started => {
+                if Instant::now() >= deadline {
+                    anyhow::bail!("FromBluetoothAddressAsync timed out");
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            AsyncStatus::Completed => break,
+            status => anyhow::bail!("FromBluetoothAddressAsync ended with status {:?}", status),
+        }
+    }
+
+    let device = op
+        .GetResults()
+        .context("FromBluetoothAddressAsync.GetResults() failed")?;
 
     let params = BluetoothLEPreferredConnectionParameters::ThroughputOptimized()
         .context("ThroughputOptimized requires Windows 11 Build 22000+")?;
