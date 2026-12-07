@@ -1,10 +1,10 @@
 use std::time::Instant;
 use thiserror::Error;
-use uuid::{uuid, Uuid};
+use uuid::Uuid;
 
-pub const SERVICE_UUID: Uuid = uuid!("7a500001-b5a3-4f9e-9c12-6e8a4c2d0001");
-pub const INPUT_CHAR_UUID: Uuid = uuid!("7a500002-b5a3-4f9e-9c12-6e8a4c2d0001");
-pub const CONTROL_CHAR_UUID: Uuid = uuid!("7a500003-b5a3-4f9e-9c12-6e8a4c2d0001");
+pub const SERVICE_UUID: Uuid = Uuid::from_u128(0x7a500001_b5a3_4f9e_9c12_6e8a4c2d0001);
+pub const INPUT_CHAR_UUID: Uuid = Uuid::from_u128(0x7a500002_b5a3_4f9e_9c12_6e8a4c2d0001);
+pub const CONTROL_CHAR_UUID: Uuid = Uuid::from_u128(0x7a500003_b5a3_4f9e_9c12_6e8a4c2d0001);
 
 pub const PROTOCOL_VERSION: u8 = 0x01;
 pub const FLAG_KEEPALIVE: u8 = 0x10;
@@ -232,6 +232,22 @@ mod tests {
         assert_eq!(frame.right_y, -16384);
         assert_eq!(frame.client_ts_ms, 0x1234);
         assert_eq!(frame.encode(), raw);
+    }
+
+    #[test]
+    fn uuids_match_protocol_spec() {
+        assert_eq!(
+            SERVICE_UUID.to_string(),
+            "7a500001-b5a3-4f9e-9c12-6e8a4c2d0001"
+        );
+        assert_eq!(
+            INPUT_CHAR_UUID.to_string(),
+            "7a500002-b5a3-4f9e-9c12-6e8a4c2d0001"
+        );
+        assert_eq!(
+            CONTROL_CHAR_UUID.to_string(),
+            "7a500003-b5a3-4f9e-9c12-6e8a4c2d0001"
+        );
     }
 
     #[test]
