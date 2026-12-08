@@ -18,7 +18,7 @@ use crate::gui::ZeroLagGui;
 #[derive(Debug, Parser)]
 #[command(
     name = "zerolag-host",
-    about = "ZeroLagPad low-latency BLE mobile-to-PC virtual Xbox 360 host"
+    about = "ZeroLagPad low-latency BLE mobile-to-PC virtual XInput-compatible gamepad host"
 )]
 struct Args {
     /// Run headless without GUI (ideal for terminal / game launcher shortcuts).

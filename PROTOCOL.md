@@ -29,7 +29,7 @@ All multi-byte integers are **little-endian**.
 
 ### Button Bitmask (`buttons: u16`)
 
-Matches standard Xbox 360 / XInput `wButtons` bit positions:
+Matches standard XInput-compatible `wButtons` bit positions:
 
 | Bit | Mask | Button |
 | :--- | :--- | :--- |
@@ -52,9 +52,8 @@ Matches standard Xbox 360 / XInput `wButtons` bit positions:
 
 ## Low-Latency Transport Rules
 
-1. **Latest-State Coalescing (Zero Queueing):** Neither the Flutter layer nor the native BLE peripheral stack queues stale controller states. If the radio/HCI stack is busy transmitting a frame (`inFlight == true` on Android, or `updateValue(...) == false` on iOS), newer touches overwrite a single 16-byte slot and flush immediately when `onNotificationSent` / `peripheralManagerIsReady(toUpdateSubscribers:)` fires.
+1. **Latest-State Coalescing (Zero Queueing):** Neither the Flutter layer nor the native Android BLE peripheral stack queues stale controller states. If the radio/HCI stack is busy transmitting a frame (`inFlight == true`), newer touches overwrite a single 16-byte slot and flush immediately when `onNotificationSent` fires.
 2. **Central Connection Interval Tuning:**
    - **Windows 11:** Host requests `BluetoothLEPreferredConnectionParameters::ThroughputOptimized`.
    - **Linux (BlueZ):** `scripts/linux_tune_ble.sh` sets `conn_min_interval = 6` (`7.5 ms`), `conn_max_interval = 8` (`10 ms`), `conn_latency = 0` via `/sys/kernel/debug/bluetooth/hci0/`.
-   - **iOS:** Calls `peripheralManager.setDesiredConnectionLatency(.low, for: central)` as soon as the laptop subscribes.
 3. **Neutral Fail-Safe:** Disconnecting or backgrounding emits/applies an all-zero neutral gamepad state so sticks or triggers never stay stuck in-game.

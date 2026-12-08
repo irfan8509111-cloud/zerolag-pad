@@ -16,14 +16,6 @@
 /mobile/android/local.properties
 /mobile/android/**/build/
 
-# iOS generated Pods & Xcode user state
-/mobile/ios/Pods/
-/mobile/ios/.symlinks/
-/mobile/ios/Flutter/Flutter.framework
-/mobile/ios/Flutter/Flutter.podspec
-/mobile/ios/Runner.xcworkspace/xcuserdata/
-/mobile/ios/Runner.xcodeproj/xcuserdata/
-
 # OS / Editor files
 .DS_Store
 Thumbs.db

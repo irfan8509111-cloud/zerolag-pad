@@ -240,7 +240,7 @@ class _ControllerScreenState extends State<ControllerScreen>
                   ),
                   const SizedBox(width: 8),
                   _RawPillButton(
-                    label: 'XBOX',
+                    label: 'GUIDE',
                     accentColor: const Color(0xFF46D26E),
                     enableHaptics: _enableHaptics,
                     onChanged: (down) {

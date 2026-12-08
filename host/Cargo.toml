@@ -2,7 +2,9 @@
 name = "zerolag-host"
 version = "0.1.0"
 edition = "2021"
-description = "Low-latency Bluetooth LE mobile-to-PC virtual Xbox 360 controller bridge"
+license = "MIT"
+repository = "https://github.com/irfan8509111-cloud/zerolag-pad"
+description = "Low-latency Bluetooth LE mobile-to-PC virtual XInput-compatible game controller bridge"
 
 [dependencies]
 anyhow = "1.0"

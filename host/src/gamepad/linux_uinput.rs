@@ -27,7 +27,7 @@ const ABS_RZ: u16 = 0x05;
 const ABS_HAT0X: u16 = 0x10;
 const ABS_HAT0Y: u16 = 0x11;
 
-// Linux xpad.c / SDL2 Xbox 360 button codes
+// Standard Linux gamepad / XInput-compatible button codes
 const BTN_A: u16 = 0x130; // BTN_SOUTH
 const BTN_B: u16 = 0x131; // BTN_EAST
 const BTN_X: u16 = 0x133; // BTN_NORTH
@@ -223,11 +223,12 @@ impl LinuxUinputGamepad {
         }
 
         let mut name_buf = [0u8; UINPUT_MAX_NAME_SIZE];
-        let dev_name = CString::new("Microsoft X-Box 360 pad").expect("static device name");
+        let dev_name = CString::new("ZeroLagPad Virtual Gamepad").expect("static device name");
         let name_bytes = dev_name.as_bytes_with_nul();
         name_buf[..name_bytes.len()].copy_from_slice(name_bytes);
 
         let setup = UinputSetup {
+            // Standard USB gamepad descriptor IDs for out-of-the-box SDL2/Proton mapping compatibility.
             id: InputId {
                 bustype: BUS_USB,
                 vendor: 0x045e,
@@ -270,7 +271,7 @@ impl LinuxUinputGamepad {
 
 impl VirtualGamepad for LinuxUinputGamepad {
     fn backend_name(&self) -> &'static str {
-        "Linux Kernel uinput (Xbox 360 xpad)"
+        "Linux Kernel uinput (XInput-compatible)"
     }
 
     #[inline]

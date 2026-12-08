@@ -356,7 +356,7 @@ fn draw_gamepad_visualizer(ui: &mut egui::Ui, frame: &GamepadFrame) {
     draw_small_btn(
         &painter,
         Pos2::new(cx, cy - 52.0),
-        "XBOX",
+        "GUIDE",
         frame.has_button(buttons::GUIDE),
     );
     draw_small_btn(

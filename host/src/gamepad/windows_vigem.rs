@@ -17,9 +17,9 @@ impl WindowsVigemGamepad {
         let pad = client
             .new_x360_target()
             .plug()
-            .context("failed to plug virtual Xbox 360 controller into ViGEmBus")?
+            .context("failed to plug virtual XInput controller into ViGEmBus")?
             .wait_for_ready()
-            .context("virtual Xbox 360 controller did not become ready")?;
+            .context("virtual XInput controller did not become ready")?;
 
         Ok(Self {
             _client: client,
@@ -30,7 +30,7 @@ impl WindowsVigemGamepad {
 
 impl VirtualGamepad for WindowsVigemGamepad {
     fn backend_name(&self) -> &'static str {
-        "Windows ViGEmBus (Xbox 360 XInput)"
+        "Windows ViGEmBus (XInput)"
     }
 
     #[inline]

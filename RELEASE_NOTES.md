@@ -1,10 +1,9 @@
 ## ZeroLagPad — Low-Latency Bluetooth Game Controller
 
-Pair your phone over **Bluetooth Low Energy** and play AAA PC games on **Linux** and **Windows** as a virtual **Microsoft Xbox 360 Controller**.
+Pair your phone over **Bluetooth Low Energy** and play AAA PC games on **Linux** and **Windows** using a virtual **XInput-compatible game controller**.
 
 ### Downloads
 - **`app-release.apk`** — Android mobile controller app (Android 6.0+, Bluetooth LE required)
-- **`zerolag-pad-ios-unsigned.ipa`** — iOS / iPadOS unsigned app bundle (sideload onto iPhone/iPad via [Sideloadly](https://sideloadly.io/) or [AltStore](https://altstore.io/) with a free Apple ID)
 - **`zerolag-host-linux-x86_64.tar.gz`** — Linux host binary + `linux_tune_ble.sh` setup script
 - **`zerolag-host.exe`** — Windows host app (statically linked CRT; pair with [ViGEmBus 1.22+](https://github.com/nefarius/ViGEmBus/releases))
 
@@ -25,6 +24,8 @@ Pair your phone over **Bluetooth Low Energy** and play AAA PC games on **Linux**
 
 ### Quick Setup
 - **Android:** Install `app-release.apk`, grant Bluetooth permissions, and tap **`START BLE`**.
-- **iOS (iPhone / iPad):** Sideload `zerolag-pad-ios-unsigned.ipa` with Sideloadly or AltStore (enable *Developer Mode* on iOS 16+), allow Bluetooth access, and tap **`START BLE`**.
 - **Linux:** Extract `zerolag-host-linux-x86_64.tar.gz`, run `sudo ./linux_tune_ble.sh` once, then launch `sg uinput -c ./zerolag-host` (or `./zerolag-host` after re-login).
 - **Windows:** Install **ViGEmBus** (`1.22+`) and run `zerolag-host.exe` *(note: binaries are currently unsigned — Windows SmartScreen lets you choose "Run anyway", while Windows 11 Smart App Control blocks unsigned apps unless turned off)*.
+
+### License & Privacy
+Released under the [MIT License](https://github.com/irfan8509111-cloud/zerolag-pad/blob/main/LICENSE) (`"AS IS"`, no warranty) with a local-only [Privacy Policy](https://github.com/irfan8509111-cloud/zerolag-pad/blob/main/PRIVACY.md). ZeroLagPad is an independent open-source project.

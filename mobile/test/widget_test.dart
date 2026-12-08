@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zerolag_pad/main.dart';
 
 void main() {
-  testWidgets('ControllerScreen renders core Xbox layout controls',
+  testWidgets('ControllerScreen renders core gamepad layout controls',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 2.0;
@@ -14,7 +14,7 @@ void main() {
 
     expect(find.text('START BLE'), findsOneWidget);
     expect(find.text('BACK'), findsOneWidget);
-    expect(find.text('XBOX'), findsOneWidget);
+    expect(find.text('GUIDE'), findsOneWidget);
     expect(find.text('START'), findsOneWidget);
     expect(find.text('LB'), findsOneWidget);
     expect(find.text('RB'), findsOneWidget);
