@@ -47,6 +47,49 @@ Grab the latest prebuilt binaries from [**ZeroLagPad Release v0.1.0**](https://g
 3. **Pair and play:**
    - In **ZeroLagPad Host** on your PC, click **`Pair`** next to your phone (`ZeroLagPad`), launch your game, and play.
 
+
+---
+
+## Linux: One-Command Launcher (Build from Source)
+
+If you built ZeroLagPad from this repository, create a small launcher so you can start it from any terminal without navigating to the `host/` folder.
+
+First, build the host once:
+
+```bash
+cd ~/zerolag-pad/host
+cargo build --release
+```
+
+Create the launcher:
+
+```bash
+mkdir -p ~/.local/bin
+
+cat > ~/.local/bin/zerolag <<'EOF'
+#!/usr/bin/env bash
+cd "$HOME/zerolag-pad/host" || exit 1
+exec ./target/release/zerolag-host "$@"
+EOF
+
+chmod +x ~/.local/bin/zerolag
+```
+
+Make sure `~/.local/bin` is on your `PATH`. For Fish shell, run:
+
+```fish
+fish_add_path ~/.local/bin
+```
+
+Now launch ZeroLagPad from any terminal with:
+
+```bash
+zerolag
+```
+
+Rebuild after updating the source with `cargo build --release`. This launcher assumes the repository is cloned to `~/zerolag-pad` and the release executable is named `zerolag-host`.
+
+
 ---
 
 ## Architecture
