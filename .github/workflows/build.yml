@@ -157,6 +157,8 @@ jobs:
           path: artifacts
       - uses: softprops/action-gh-release@v2
         with:
+          name: ZeroLagPad ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
           files: |
             artifacts/zerolag-pad-android-apk/app-release.apk
             artifacts/zerolag-host-linux-x86_64/zerolag-host-linux-x86_64.tar.gz
