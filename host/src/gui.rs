@@ -196,6 +196,31 @@ impl eframe::App for ZeroLagGui {
             });
 
         egui::CentralPanel::default().show(ctx, |ui| {
+            if let Some(warning) = &snapshot.gamepad_warning {
+                egui::Frame::default()
+                    .fill(Color32::from_rgb(72, 44, 14))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(225, 155, 50)))
+                    .corner_radius(CornerRadius::same(8))
+                    .inner_margin(egui::Margin::symmetric(10, 8))
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(
+                                egui::RichText::new(format!("⚠ {warning}"))
+                                    .strong()
+                                    .color(Color32::from_rgb(255, 220, 145)),
+                            );
+                            #[cfg(target_os = "windows")]
+                            ui.hyperlink_to(
+                                "Download ViGEmBus",
+                                "https://github.com/nefarius/ViGEmBus/releases",
+                            );
+                            if ui.button("Retry Driver").clicked() {
+                                self.send_cmd(HostCommand::RetryGamepad);
+                            }
+                        });
+                    });
+                ui.add_space(6.0);
+            }
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 metric_pill(

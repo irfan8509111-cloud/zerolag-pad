@@ -35,3 +35,15 @@ pub fn create_virtual_gamepad(dry_run: bool) -> Result<Box<dyn VirtualGamepad>> 
     #[allow(unreachable_code)]
     Ok(Box::new(mock::MockGamepad::new()))
 }
+
+pub fn create_virtual_gamepad_or_fallback(
+    dry_run: bool,
+) -> (Box<dyn VirtualGamepad>, Option<String>) {
+    match create_virtual_gamepad(dry_run) {
+        Ok(pad) => (pad, None),
+        Err(err) => (
+            Box::new(mock::MockGamepad::new()),
+            Some(format!("{err:#}")),
+        ),
+    }
+}

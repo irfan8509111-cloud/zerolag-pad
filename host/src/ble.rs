@@ -11,7 +11,7 @@ use futures::stream::StreamExt;
 use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
 
-use crate::gamepad::VirtualGamepad;
+use crate::gamepad::{create_virtual_gamepad, VirtualGamepad};
 use crate::protocol::{GamepadFrame, LinkTelemetry, INPUT_CHAR_UUID, SERVICE_UUID};
 
 const WATCHDOG_TIMEOUT: Duration = Duration::from_millis(1500);
@@ -47,10 +47,16 @@ pub struct HostSnapshot {
     pub show_all_devices: bool,
     pub auto_reconnect: bool,
     pub link_tuning_note: String,
+    pub gamepad_warning: Option<String>,
 }
 
 impl HostSnapshot {
-    pub fn new(backend_name: String, show_all_devices: bool, auto_reconnect: bool) -> Self {
+    pub fn new(
+        backend_name: String,
+        show_all_devices: bool,
+        auto_reconnect: bool,
+        gamepad_warning: Option<String>,
+    ) -> Self {
         Self {
             backend_name,
             state: ConnectionState::Scanning,
@@ -61,6 +67,7 @@ impl HostSnapshot {
             show_all_devices,
             auto_reconnect,
             link_tuning_note: default_tuning_note(),
+            gamepad_warning,
         }
     }
 }
@@ -87,6 +94,7 @@ pub enum HostCommand {
     Disconnect,
     SetShowAll(bool),
     SetAutoReconnect(bool),
+    RetryGamepad,
     Shutdown,
 }
 
@@ -145,7 +153,7 @@ pub async fn run_ble_worker(
                 let res = stream_peripheral(
                     &peripheral,
                     &dev_info,
-                    gamepad.as_mut(),
+                    &mut gamepad,
                     &shared,
                     &mut cmd_rx,
                     &repaint_cb,
@@ -243,6 +251,9 @@ pub async fn run_ble_worker(
                     Some(HostCommand::SetAutoReconnect(val)) => {
                         auto_reconnect = val;
                         update_snapshot(&shared, &repaint_cb, |s| s.auto_reconnect = val);
+                    }
+                    Some(HostCommand::RetryGamepad) => {
+                        retry_gamepad_backend(&mut gamepad, &shared, &repaint_cb);
                     }
                     Some(HostCommand::Disconnect) => {
                         user_disconnected = true;
@@ -367,7 +378,7 @@ enum StreamOutcome {
 async fn stream_peripheral(
     peripheral: &Peripheral,
     info: &DiscoveredDevice,
-    gamepad: &mut dyn VirtualGamepad,
+    gamepad: &mut Box<dyn VirtualGamepad>,
     shared: &Arc<Mutex<HostSnapshot>>,
     cmd_rx: &mut mpsc::Receiver<HostCommand>,
     repaint_cb: &Arc<dyn Fn() + Send + Sync>,
@@ -473,6 +484,9 @@ async fn stream_peripheral(
                     Some(HostCommand::SetShowAll(val)) => {
                         *show_all = val;
                         update_snapshot(shared, repaint_cb, |s| s.show_all_devices = val);
+                    }
+                    Some(HostCommand::RetryGamepad) => {
+                        retry_gamepad_backend(gamepad, shared, repaint_cb);
                     }
                     Some(HostCommand::Connect(_)) | Some(HostCommand::Rescan) => {
                         // Ignore while streaming; disconnect first to switch device.
@@ -712,6 +726,31 @@ fn tune_windows_ble(addr_str: &str) -> Result<String> {
         "Windows 11 ThroughputOptimized requested (status: {:?})",
         result.Status()
     ))
+}
+
+fn retry_gamepad_backend(
+    gamepad: &mut Box<dyn VirtualGamepad>,
+    shared: &Arc<Mutex<HostSnapshot>>,
+    repaint_cb: &Arc<dyn Fn() + Send + Sync>,
+) {
+    match create_virtual_gamepad(false) {
+        Ok(new_pad) => {
+            let backend = new_pad.backend_name().to_string();
+            *gamepad = new_pad;
+            info!("Activated virtual gamepad backend: {backend}");
+            update_snapshot(shared, repaint_cb, |s| {
+                s.backend_name = backend;
+                s.gamepad_warning = None;
+            });
+        }
+        Err(err) => {
+            let msg = format!("{err:#}");
+            warn!("Virtual gamepad retry failed: {msg}");
+            update_snapshot(shared, repaint_cb, |s| {
+                s.gamepad_warning = Some(msg);
+            });
+        }
+    }
 }
 
 fn update_snapshot<F>(

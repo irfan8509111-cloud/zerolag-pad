@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 use tracing::{error, info};
 
 use crate::ble::{run_ble_worker, BleWorkerConfig, ConnectionState, HostCommand, HostSnapshot};
-use crate::gamepad::create_virtual_gamepad;
+use crate::gamepad::{create_virtual_gamepad, create_virtual_gamepad_or_fallback};
 use crate::gui::ZeroLagGui;
 
 #[derive(Debug, Parser)]
@@ -46,7 +46,17 @@ struct Args {
     dry_run: bool,
 }
 
-fn main() -> Result<()> {
+fn main() {
+    if let Err(err) = run() {
+        let msg = format!("{err:#}");
+        eprintln!("ZeroLagPad Host error: {msg}");
+        #[cfg(target_os = "windows")]
+        show_windows_error_box(&msg);
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -55,15 +65,23 @@ fn main() -> Result<()> {
         .init();
 
     let args = Args::parse();
-    let gamepad = create_virtual_gamepad(args.dry_run)?;
+    let (gamepad, gamepad_warning) = if args.cli {
+        (create_virtual_gamepad(args.dry_run)?, None)
+    } else {
+        create_virtual_gamepad_or_fallback(args.dry_run)
+    };
     let backend_name = gamepad.backend_name().to_string();
     info!("Initialized virtual gamepad backend: {backend_name}");
+    if let Some(warn_msg) = &gamepad_warning {
+        tracing::warn!("Virtual gamepad unavailable, running preview mode: {warn_msg}");
+    }
 
     let auto_reconnect = !args.no_reconnect;
     let shared = Arc::new(Mutex::new(HostSnapshot::new(
         backend_name,
         args.show_all,
         auto_reconnect,
+        gamepad_warning,
     )));
     let (cmd_tx, cmd_rx) = mpsc::channel::<HostCommand>(32);
 
@@ -130,6 +148,23 @@ fn main() -> Result<()> {
         }),
     )
     .map_err(|err| anyhow::anyhow!("eframe exited with error: {err}"))
+}
+
+#[cfg(target_os = "windows")]
+fn show_windows_error_box(msg: &str) {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+
+    let title: Vec<u16> = "ZeroLagPad Host Error\0".encode_utf16().collect();
+    let body: Vec<u16> = msg.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        MessageBoxW(
+            None,
+            PCWSTR::from_raw(body.as_ptr()),
+            PCWSTR::from_raw(title.as_ptr()),
+            MB_OK | MB_ICONERROR,
+        );
+    }
 }
 
 fn run_headless_loop(shared: &Arc<Mutex<HostSnapshot>>, _cmd_tx: &mpsc::Sender<HostCommand>) {
