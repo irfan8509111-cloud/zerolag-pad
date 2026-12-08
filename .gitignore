@@ -19,3 +19,6 @@
 # OS / Editor files
 .DS_Store
 Thumbs.db
+
+# Local marketing / launch drafts
+LAUNCH_POSTS.md
